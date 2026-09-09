@@ -46,6 +46,8 @@ async def scrape(config: dict) -> dict:
     password = config["password"]
     energy_types = config["energy_types"]
     login_url = config["login_url"]
+    portal = config.get("portal", "Muenchen")
+    consumption_url = config.get("consumption_url")
     sel_email = config["selector_email"]
     sel_password = config["selector_password"]
     sel_login = config["selector_login_button"]
@@ -199,6 +201,16 @@ async def scrape(config: dict) -> dict:
             await page.wait_for_timeout(timeout_after)
             _LOGGER.info("After-login settle wait complete")
 
+            if portal == "Hamburg" and consumption_url:
+                _LOGGER.info("Opening Hamburg consumption development page")
+                await page.goto(
+                    consumption_url,
+                    wait_until="domcontentloaded",
+                    timeout=30000,
+                )
+                await page.wait_for_timeout(5000)
+                _LOGGER.info("Hamburg consumption development page loaded: %s", page.url)
+
             await page.screenshot(path="/tmp/portal_debug5.png")
             _LOGGER.info("Wrote portal_debug5.png for troubleshooting")
 
@@ -209,6 +221,177 @@ async def scrape(config: dict) -> dict:
             for energy_type in energy_types:
                 _LOGGER.info("Energy extraction start: %s", energy_type)
                 label = energy_type_labels.get(energy_type, energy_type)
+
+                # BRUNATA Hamburg: Verbrauch aus der Monatstabelle lesen
+                if portal == "Hamburg" and energy_type == "Heizung":
+                    try:
+                        _LOGGER.info("Hamburg table extraction start: %s", energy_type)
+
+                        viewport = await page.evaluate(
+                            "() => ({w: innerWidth, h: innerHeight})"
+                        )
+                        _LOGGER.info("Hamburg DEBUG: viewport=%s", viewport)
+
+                        # Tabellenansicht finden
+                        table_button = None
+
+                        for selector in (
+                            "button:has(i.pi-table)",
+                            'button:has-text("Tabelle")',
+                        ):
+                            candidate = page.locator(selector).first
+
+                            try:
+                                await candidate.wait_for(
+                                    state="visible",
+                                    timeout=10000,
+                                )
+                                table_button = candidate
+                                _LOGGER.info(
+                                    "Hamburg: table view button found via %s",
+                                    selector,
+                                )
+                                break
+                            except Exception:
+                                pass
+
+                        if table_button is None:
+                            raise RuntimeError(
+                                "Tabellenansicht-Button nicht gefunden"
+                            )
+
+                        pressed = await table_button.get_attribute("aria-pressed")
+
+                        if pressed != "true":
+                            await table_button.click()
+                            _LOGGER.info("Hamburg: table view button clicked")
+                            await page.wait_for_timeout(2500)
+                        else:
+                            _LOGGER.info("Hamburg: table view already active")
+
+                        # Verbrauchstabelle suchen
+                        table = None
+
+                        for selector in (
+                            'table[aria-label*="Monatlicher Verbrauchsvergleich"]',
+                            'table[aria-label*="Monthly consumption comparison"]',
+                            '.p-datatable table[role="table"]',
+                            '.p-datatable table',
+                            'table[role="table"]',
+                        ):
+                            candidate = page.locator(selector).first
+
+                            try:
+                                await candidate.wait_for(
+                                    state="attached",
+                                    timeout=10000,
+                                )
+                                table = candidate
+                                _LOGGER.info(
+                                    "Hamburg: consumption table found via %s",
+                                    selector,
+                                )
+                                break
+                            except Exception:
+                                pass
+
+                        if table is None:
+                            raise RuntimeError(
+                                "Verbrauchstabelle nicht gefunden"
+                            )
+
+                        cells = table.locator("tbody tr").first.locator("td")
+                        cell_count = await cells.count()
+
+                        year_text = (await cells.nth(0).inner_text()).strip()
+                        year = int(year_text)
+
+                        actual_values = []
+                        latest_month = None
+
+                        # Spalten 1-12 = Januar bis Dezember
+                        for month in range(1, min(cell_count, 13)):
+                            cell = cells.nth(month)
+
+                            # Sichtbare Zahl bevorzugen
+                            visible = cell.locator('[aria-hidden="true"]').last
+
+                            if await visible.count() > 0:
+                                txt = (await visible.inner_text()).strip()
+                            else:
+                                txt = (await cell.inner_text()).strip()
+
+                            if not txt or txt == "-":
+                                continue
+
+                            # ~ = Hochrechnung → nicht als echten Verbrauch zählen
+                            if "~" in txt:
+                                _LOGGER.info(
+                                    "Hamburg forecast month %02d.%d skipped: %s",
+                                    month,
+                                    year,
+                                    txt,
+                                )
+                                continue
+
+                            value_text = txt.strip()
+
+                            if "," in value_text:
+                                value = float(
+                                    value_text.replace(".", "").replace(",", ".")
+                                )
+                            else:
+                                value = float(value_text)
+
+                            actual_values.append(value)
+                            latest_month = month
+
+                            _LOGGER.info(
+                                "Hamburg actual month %02d.%d = %s kWh",
+                                month,
+                                year,
+                                value,
+                            )
+
+                        if not actual_values or latest_month is None:
+                            raise RuntimeError(
+                                "Keine echten Monatswerte gefunden"
+                            )
+
+                        consumption[energy_type] = round(
+                            sum(actual_values),
+                            3,
+                        )
+
+                        import calendar
+
+                        last_day = calendar.monthrange(
+                            year,
+                            latest_month,
+                        )[1]
+
+                        consumption["last_update_date"] = (
+                            f"{last_day:02d}.{latest_month:02d}.{year}"
+                        )
+
+                        _LOGGER.info(
+                            "Hamburg parsed %s YTD=%s kWh, last_update=%s",
+                            energy_type,
+                            consumption[energy_type],
+                            consumption["last_update_date"],
+                        )
+
+                        continue
+
+                    except Exception as ex:
+                        _LOGGER.warning(
+                            "Hamburg table extraction failed for %s: %s",
+                            energy_type,
+                            ex,
+                        )
+                        consumption[energy_type] = None
+                        continue
+
                 clicked = False
                 for btn_sel in [
                     f'button:has-text("{energy_type}")',
