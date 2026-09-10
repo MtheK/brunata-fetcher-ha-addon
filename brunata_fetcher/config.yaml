@@ -1,6 +1,6 @@
 name: "Brunata Fetcher"
 description: "Scrapes the Brunata Nutzerportal and publishes energy sensor data via MQTT Discovery."
-version: "0.2.1"
+version: "0.3.0"
 slug: "brunata_fetcher"
 url: "https://github.com/MtheK/brunata-fetcher-ha-addon"
 init: false
@@ -13,6 +13,7 @@ arch:
   - aarch64
 
 options:
+  portal: "Muenchen"
   email: ""
   password: ""
   energy_types:
@@ -25,9 +26,9 @@ options:
     mqtt_port: 1883
     mqtt_user: ""
     mqtt_password: ""
-    scraper_url: "https://nutzerportal.brunata-muenchen.de/np_anmeldung/index.html?sap-language=DE"
 
 schema:
+  portal: "list(Muenchen|Hamburg)"
   email: email
   password: password
   energy_types:

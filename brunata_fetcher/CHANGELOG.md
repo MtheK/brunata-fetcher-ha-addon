@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.0
+
+- Add selectable BRUNATA portal support for `Muenchen` and `Hamburg`
+- Keep `Muenchen` as the default portal for existing installations
+- Automatically select portal-specific login URLs and login selectors
+- Add BRUNATA Hamburg monthly heating consumption extraction
+- Read Hamburg consumption values from the monthly consumption table
+- Ignore Hamburg forecast values marked with `~` when calculating measured consumption
+- Set `last_update_date` to the latest month containing an actual Hamburg measurement
+- Make `scraper_url` an optional advanced override
+- Add portal selection and URL source logging for troubleshooting
+- Hamburg support currently covers `Heizung`; water types are not yet adapted or verified
+
+
 ## 0.2.1
 
 - Hardened failure detection and scraping sequence

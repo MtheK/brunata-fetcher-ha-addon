@@ -69,6 +69,30 @@ Health sensor:
     - healthy: `mdi:check-decagram-outline`
     - problem: `mdi:alert-decagram-outline`
 
+## Supported BRUNATA portals
+
+The add-on supports multiple BRUNATA portal variants:
+
+- **Muenchen** — existing/default portal implementation
+- **Hamburg** — portal-specific login flow and monthly heating consumption extraction
+
+Select the portal in the add-on configuration. The correct login URL and login selectors are selected automatically for the chosen portal.
+
+### Custom portal URL
+
+`scraper_url` is an optional advanced override and normally does not need to be configured.
+
+- `Muenchen` uses the BRUNATA Muenchen login URL.
+- `Hamburg` uses the BRUNATA Hamburg login URL.
+
+### Hamburg notes
+
+- Currently implemented for **Heizung**.
+- Measured monthly values are used for the reported year-to-date consumption.
+- Forecast values marked with `~` are intentionally ignored.
+- `last_update_date` reflects the latest month containing an actual measured value.
+- Warm water and cold water have not yet been adapted or verified for the Hamburg portal.
+
 ## How query success is evaluated
 
 A query is considered successful only if:

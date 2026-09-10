@@ -36,6 +36,17 @@ _DEFAULT_BRUNATA_LOGIN_URL = (
 _SELECTOR_EMAIL = "#__component0---Start--idEmailInput-inner"
 _SELECTOR_PASSWORD = "#__component0---Start--idPassword-inner"
 _SELECTOR_LOGIN_BUTTON = 'button:has-text("Anmelden")'
+
+_HAMBURG_LOGIN_URL = (
+    "https://portal.brunata-hamburg.de/np_anmeldung/index.html?sap-language=DE"
+)
+_HAMBURG_CONSUMPTION_URL = (
+    "https://portal.brunata-hamburg.de/uvi/entwicklung"
+)
+_HAMBURG_SELECTOR_EMAIL = "#username"
+_HAMBURG_SELECTOR_PASSWORD = "#password"
+_HAMBURG_SELECTOR_LOGIN_BUTTON = 'button[type="submit"]'
+
 _SELECTOR_DATE = "#__xmlview1--idConsumptionDate-inner"
 _SELECTOR_VALUE = "#__xmlview1--idConsumptionValue-inner"
 
@@ -185,7 +196,7 @@ def _extract_advanced_options(options: dict) -> dict:
     mqtt_port = advanced.get("mqtt_port") or options.get("mqtt_port")
     mqtt_user = advanced.get("mqtt_user") or options.get("mqtt_user")
     mqtt_password = advanced.get("mqtt_password") or options.get("mqtt_password")
-    scraper_url = advanced.get("scraper_url") or _DEFAULT_BRUNATA_LOGIN_URL
+    scraper_url = advanced.get("scraper_url") or options.get("scraper_url") or ""
 
     return {
         "mqtt_host": mqtt_host,
@@ -573,14 +584,49 @@ async def _run_scrape(options: dict, scraper_url: str) -> dict | None:
     """Build scraper config from add-on options and call the scraper."""
     start = time.monotonic()
     _LOGGER.info("Scrape run config build start")
+
+    portal = options.get("portal", "Muenchen")
+
+    if portal == "Hamburg":
+        default_login_url = _HAMBURG_LOGIN_URL
+        selector_email = _HAMBURG_SELECTOR_EMAIL
+        selector_password = _HAMBURG_SELECTOR_PASSWORD
+        selector_login_button = _HAMBURG_SELECTOR_LOGIN_BUTTON
+        consumption_url = _HAMBURG_CONSUMPTION_URL
+    else:
+        portal = "Muenchen"
+        default_login_url = _DEFAULT_BRUNATA_LOGIN_URL
+        selector_email = _SELECTOR_EMAIL
+        selector_password = _SELECTOR_PASSWORD
+        selector_login_button = _SELECTOR_LOGIN_BUTTON
+        consumption_url = None
+
+    # scraper_url is only an optional manual override.
+    override_url = (scraper_url or "").strip()
+
+    # Ignore the historic Munich default when Hamburg is selected.
+    if portal == "Hamburg" and override_url == _DEFAULT_BRUNATA_LOGIN_URL:
+        override_url = ""
+
+    login_url = override_url or default_login_url
+
+    _LOGGER.info(
+        "Portal selected: %s; login URL source: %s; login_url=%s",
+        portal,
+        "manual override" if override_url else "portal default",
+        login_url,
+    )
+
     config = {
         "email": options["email"],
         "password": options["password"],
         "energy_types": _normalize_energy_types(options.get("energy_types")),
-        "login_url": scraper_url,
-        "selector_email": _SELECTOR_EMAIL,
-        "selector_password": _SELECTOR_PASSWORD,
-        "selector_login_button": _SELECTOR_LOGIN_BUTTON,
+        "portal": portal,
+        "login_url": login_url,
+        "consumption_url": consumption_url,
+        "selector_email": selector_email,
+        "selector_password": selector_password,
+        "selector_login_button": selector_login_button,
         "selector_date": _SELECTOR_DATE,
         "selector_value": _SELECTOR_VALUE,
         "timeout_before_login": 1000,
