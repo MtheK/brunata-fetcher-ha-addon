@@ -1,0 +1,22 @@
+type: vertical-stack
+cards:
+  - type: statistics-graph
+    title: BRUdirekt Heizung – Monatsverbrauch
+    chart_type: bar
+    period: month
+    days_to_show: 365
+    stat_types:
+      - change
+    entities:
+      - entity: brunata_history:heizung
+        name: Heizung
+  - type: statistics-graph
+    title: BRUdirekt Warmwasser – Monatsverbrauch
+    chart_type: bar
+    period: month
+    days_to_show: 365
+    stat_types:
+      - change
+    entities:
+      - entity: brunata_history:warmwasser
+        name: Warmwasser
