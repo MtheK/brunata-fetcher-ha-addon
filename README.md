@@ -1,125 +1,84 @@
-# Brunata Fetcher Home Assistant Add-on
+# Brunata Fetcher with monthly Home Assistant history
 
-Home Assistant add-on that logs in to the Brunata user portal, fetches
-consumption data, and publishes entities via MQTT Discovery.
+Community extension of [MtheK/brunata-fetcher-ha-addon](https://github.com/MtheK/brunata-fetcher-ha-addon)
+for the BRUNATA-METRONA Munich BRUdirekt portal.
 
-Keywords: Brunata München Nutzerportal, BRUdirekt, BRUNATA-METRONA
+## Changes
 
-## Features
-
-- Scrapes Brunata portal data with Playwright inside the add-on container
-- Publishes Home Assistant MQTT Discovery topics automatically
-- Supports the energy types `Heizung`, `Kaltwasser`, and `Warmwasser`
-- Uses Supervisor MQTT service discovery when manual MQTT settings are empty
-- Provides portal query health as a binary sensor (`device_class: problem`)
-- Sends a Home Assistant persistent notification when portal queries fail
-
-## Requirements
-
-- Home Assistant OS / Supervised with Add-on Store
-- MQTT broker available (for example `core-mosquitto`)
-- Brunata portal credentials (`email`, `password`)
+- Install libatomic1 before invoking Playwright's bundled Node (upstream issue #8).
+- Check headless Chromium startup during the image build.
+- Remove automatic screenshots/HTML dumps, whose failure could abort consumption reads.
+- Read dated HZ01/WW01 monthly kWh values through the existing authenticated session.
+- Publish retained monthly snapshots separately from current MQTT sensor states.
+- Import monthly history through the optional `brunata_history` custom integration
+  into dedicated external Home Assistant statistics.
+- Validate units, missing/zero months, duplicate delivery, corrections and time zones.
 
 ## Installation
 
-1. Add this repository in Home Assistant Add-on Store.
-2. Install `Brunata Fetcher`.
-3. Configure required options (`email`, `password`).
-4. Start the add-on and check log (fetch duration ~20s).
-5. Verify entities appear in Home Assistant (MQTT: BRUdirekt).
+1. Back up Home Assistant and the current add-on configuration.
+2. Install the local `brunata_fetcher` add-on or use a published fork repository
+   after its repository metadata has been updated. Rebuild an existing local
+   add-on after replacing its source files; a restart alone does not update code.
+3. Set portal credentials in the add-on options, enable `fetch_history`, select
+   supported energy types and keep a 24-hour scan interval. Empty advanced MQTT
+   fields use Supervisor discovery of the already configured broker.
+4. Copy `custom_components/brunata_history` to HA's `config/custom_components`,
+   restart Home Assistant Core, then add **BRUdirekt Monatsverlauf** under
+   Settings > Devices & services. Do not change the existing MQTT integration.
+5. Start the add-on. Confirm monthly history publication in its log and the
+   external statistics `brunata_history:heizung` and `brunata_history:warmwasser`.
+6. Add the card from `examples/dashboard-monatsverlauf.yaml` to an editable
+   dashboard. Display monthly `change`, not the current last-month sensor alone.
 
-## Configuration
+Only run one instance: MQTT client/discovery IDs currently assume a single unit.
+Only the reporting year loaded by the current portal run is fetched. Previously
+imported years persist in HA's managed storage. Empty/future months are omitted;
+missing months are never filled with invented zero values. Room allocation
+units and kWh/m2 benchmark data are not treated as energy consumption.
+Warm water is heating energy in kWh, not water volume. Cold-water monthly
+history is not implemented.
 
-Main options:
+## Historical resolution
 
-- `email` (required)
-- `password` (required)
-- `energy_types` (checkboxes)
-- `scan_interval_hours` (1..168)
+The source contains monthly totals, not daily measurements. For HA's hourly
+statistics format each month has an opening cumulative value and a closing
+value in its final Europe/Berlin hour. This is a monthly accounting convention:
+daily/hourly graphs would misleadingly put consumption at month end. Use monthly
+charts. Existing MQTT sensor history is not overwritten or backdated. Avoid
+counting the original live sensor and the new external statistic twice in energy
+summaries.
 
-Advanced options:
+## Validation and status
 
-- `mqtt_host`
-- `mqtt_port`
-- `mqtt_user`
-- `mqtt_password`
-- `scraper_url`
+A user has confirmed operation on HAOS amd64: current sensor values, automatic
+monthly publication, external statistics and monthly charts. This is a single
+installation report, not a general compatibility guarantee. Automated offline
+tests cover parsing, context discovery, statistics construction and HA adapter
+calls using stubs. The authoring environment did not independently run Docker,
+a live portal session or an actual HA Recorder. ARM64 is not live verified.
 
-Notes:
+```sh
+python -m unittest discover -s tests -v
+python brunata_fetcher/smoke_local.py
+```
 
-- If advanced MQTT host/user/password are left empty, the add-on attempts to
-  use Supervisor service discovery (`/services/mqtt`).
-- `mqtt_port` remains configurable and defaults to `1883`.
+Tests require paho-mqtt; Windows also needs tzdata. Production history code adds
+no Python dependencies. A full Chromium image build can be storage-intensive;
+resource usage has not been measured. Existing lower-bound dependency versions
+are retained and builds are not bit-for-bit reproducible.
 
-## Published entities
+## Privacy
 
-Core sensors:
+Portal credentials belong only in HA add-on options. No personal unit IDs,
+session tokens, cookies, user logs or actual consumption examples are included.
+Monthly example JSON files contain synthetic data and must not be imported.
+Diagnostics log counters and safe failure categories only. No raw database writes
+are used; the HA integration calls the external statistics API.
 
-- Energy sensors for selected energy types
-- `Letztes Update` (portal update date)
-- `Letzte Portal-Abfrage` (timestamp)
-- `Naechste Portal-Abfrage` (timestamp)
+## Development and attribution
 
-Health sensor:
-
-- `Portal-Abfrage Problem` (binary sensor)
-  - `ON` means latest portal query failed
-  - `OFF` means latest portal query succeeded
-  - Icon switches dynamically:
-    - healthy: `mdi:check-decagram-outline`
-    - problem: `mdi:alert-decagram-outline`
-
-## How query success is evaluated
-
-A query is considered successful only if:
-
-- at least one configured energy value is present, and
-- `last_update_date` is present and plausible in format `DD.MM.YYYY`
-
-If validation fails, the query is treated as failed.
-
-## Troubleshooting
-
-- Check add-on logs first.
-- Verify `SUPERVISOR_TOKEN present: true` is logged at startup.
-- Verify MQTT connection logs (`MQTT broker connection acknowledged`).
-- If no entities appear, confirm MQTT integration is enabled in Home Assistant.
-- If portal fails repeatedly, check credentials and whether Brunata selectors
-  still match the current portal UI.
-
-## Related projects and portal compatibility
-
-These projects are useful references, but they target different portal stacks.
-
-1. `Minol-MQTT-Bridge`:
-  https://github.com/Gr4ph1xZ/Minol-MQTT-Bridge
-  Portal: `https://minolauth.b2clogin.com/` (Brunata Minol)
-2. `hacs-brunata`:
-  https://codeberg.org/YukiElectronics/hacs-brunata
-  Portals: `https://online.brunata.com/`,
-  `https://brunatab2cprod.b2clogin.com/`
-3. `brunata-to-home-assistant`:
-  https://github.com/patricklind/brunata-to-home-assistant
-  Portals: same as #2 (`online.brunata.com`, `brunatab2cprod.b2clogin.com`)
-
-Important compatibility note:
-
-- This add-on targets the Brunata Muenchen Nutzerportal / BRUdirekt login flow.
-- My BRUdirekt credentials for the Brunata Muenchen portal did not work with
-  the other portal stacks listed above.
-
-## Development notes
-
-- Runtime behavior is implemented in `brunata_fetcher/server.py`.
-- Scraping logic is in `brunata_fetcher/_brunata_scraper.py`.
-- Local smoke checks: `python3 brunata_fetcher/smoke_local.py`
-- Local one-shot scraper run with `.env` credentials:
-  - `cp brunata_fetcher/.env.example brunata_fetcher/.env`
-  - Edit `brunata_fetcher/.env` and set `BRUNATA_EMAIL` and `BRUNATA_PASSWORD`
-  - Run: `cd brunata_fetcher && python3 run_scraper_once.py --env-file .env`
-- Release history: `brunata_fetcher/CHANGELOG.md`
-- Session handover and archived context:
-  - `docs/SESSION_HANDOVER.md`
-  - `docs/MEMORIES_ARCHIVE.md`
-- local one-shot scraper runner for development outside Home Assistant add-on runtime (`python3 run_scraper_once.py --env-file .env`)
-- `.env.example` template for local credential-based scraper testing
+Based on the original MtheK add-on. Existing upstream authorship/history is
+preserved. Test fixtures are synthetic and all portal credentials remain local.
+The GitHub workflow builds the amd64 image and runs offline checks without
+portal or broker credentials. A successful CI run is not a live portal test.
