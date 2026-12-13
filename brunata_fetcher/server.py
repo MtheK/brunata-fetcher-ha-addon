@@ -451,6 +451,24 @@ def _publish_state(client: mqtt.Client, data: dict, energy_types: list[str]) -> 
     _LOGGER.info("State publish done")
 
 
+def _publish_history(client: mqtt.Client, data: dict) -> None:
+    """Publish only monthly snapshots, never replay old values on current state topics."""
+    history = data.get("monthly_history", {})
+    errors = data.get("history_errors", [])
+    counts = {}
+    for name in ("Heizung", "Warmwasser"):
+        payload = history.get(name)
+        if not payload:
+            continue
+        _publish_mqtt(client, f"brunata_fetcher/history/{name.lower()}", json.dumps(payload, allow_nan=False))
+        counts[name] = len(payload["months"])
+        _LOGGER.info("Monthly history published: %s months=%d", name, counts[name])
+    _publish_mqtt(client, "brunata_fetcher/history/status", json.dumps({
+        "status": "partial" if errors else "ok", "months": counts, "errors": errors,
+        "checked_at": datetime.now(UTC).isoformat(),
+    }))
+
+
 def _publish_schedule_state(
     client: mqtt.Client, last_run: datetime, next_run: datetime
 ) -> None:
@@ -588,6 +606,7 @@ async def _run_scrape(options: dict, scraper_url: str) -> dict | None:
         "timeout_between_clicks": 2000,
         "playwright_timeout": 30000,
         "headless": True,
+        "fetch_history": options.get("fetch_history", True),
         "energy_type_labels": {k: v["label"] for k, v in _ENERGY_TYPES.items()},
     }
     _LOGGER.info(
@@ -667,6 +686,9 @@ async def main() -> None:
 
         if data is not None and is_valid_result:
             _publish_state(mqtt_client, data, energy_types)
+            if options.get("fetch_history", True):
+                _publish_history(mqtt_client, data)
+
             _publish_portal_query_problem_state(mqtt_client, False)
             if portal_query_problem_icon != _PORTAL_QUERY_ICON_OK:
                 _publish_portal_query_problem_discovery(
