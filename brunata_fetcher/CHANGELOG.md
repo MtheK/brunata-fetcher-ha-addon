@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.3.0-local.2 (community candidate)
+
+- User-reported HAOS amd64 validation: automatic monthly publication, statistics import and charts.
+- Capture OData singleton entities as well as collections.
+- Discover numeric unit context from authenticated same-origin OData request headers.
+- Keep decoded entities even if request context cannot be read.
+- Add counts-only history diagnostics and safe failure reason codes.
+- Leave companion integration and current MQTT sensor topics unchanged.
+
+
+## 0.3.0-local.1 (candidate, portal/HA integration not live-tested)
+
+- Capture monthly HZ01/WW01 OData data in the existing browser session.
+- Publish retained monthly snapshots on separate history topics.
+- Preserve current MQTT sensor topics and readings on history failures.
+- Remove automatic screenshots/HTML dumps, including remaining fatal screenshot calls.
+- Add optional companion HA integration for external monthly statistics.
+
+
+## 0.2.2-local.1 (local candidate; Linux build not yet verified)
+
+- Install libatomic1 before invoking the Playwright Node driver (issue #8).
+- Keep Chromium-specific dependency installation; remove apt indexes afterwards.
+- Add an offline headless browser smoke check during image build.
+- Fix quoting in the startup token-presence check (never print the token).
+- Add HAOS installation, analysis and validation instructions.
+
 ## 0.2.1
 
 - Hardened failure detection and scraping sequence

@@ -1,6 +1,6 @@
 name: "Brunata Fetcher"
 description: "Scrapes the Brunata Nutzerportal and publishes energy sensor data via MQTT Discovery."
-version: "0.2.1"
+version: "0.3.0-local.2"
 slug: "brunata_fetcher"
 url: "https://github.com/MtheK/brunata-fetcher-ha-addon"
 init: false
@@ -20,6 +20,7 @@ options:
     Kaltwasser: true
     Warmwasser: true
   scan_interval_hours: 24
+  fetch_history: true
   advanced:
     mqtt_host: ""
     mqtt_port: 1883
@@ -35,6 +36,7 @@ schema:
     Kaltwasser: bool
     Warmwasser: bool
   scan_interval_hours: "int(1,168)"
+  fetch_history: bool
   advanced:
     mqtt_host: "str?"
     mqtt_port: "port"

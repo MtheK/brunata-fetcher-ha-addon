@@ -1,4 +1,17 @@
-# Python bytecode caches
+# Credentials, personal exports and runtime artifacts
+.env
+.env.*
+!.env.example
+options.json
+*.log
+*.har
+portal_debug*
+*.zip
+*.patch
+*.pem
+*.key
+# Python caches
 __pycache__/
 *.py[cod]
-.env
+.venv/
+venv/

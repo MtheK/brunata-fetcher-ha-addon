@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "energy_type": "Heizung",
+  "unit": "kWh",
+  "timezone": "Europe/Berlin",
+  "as_of": "2026-11-30",
+  "months": [
+    {
+      "month": "2026-02",
+      "value": 100,
+      "quality": "E"
+    },
+    {
+      "month": "2026-03",
+      "value": 200,
+      "quality": ""
+    },
+    {
+      "month": "2026-04",
+      "value": 30,
+      "quality": ""
+    },
+    {
+      "month": "2026-05",
+      "value": 10,
+      "quality": ""
+    },
+    {
+      "month": "2026-06",
+      "value": 3,
+      "quality": ""
+    },
+    {
+      "month": "2026-07",
+      "value": 1,
+      "quality": ""
+    },
+    {
+      "month": "2026-08",
+      "value": 0,
+      "quality": ""
+    },
+    {
+      "month": "2026-09",
+      "value": 5,
+      "quality": ""
+    },
+    {
+      "month": "2026-10",
+      "value": 40,
+      "quality": ""
+    },
+    {
+      "month": "2026-11",
+      "value": 90,
+      "quality": ""
+    }
+  ]
+}

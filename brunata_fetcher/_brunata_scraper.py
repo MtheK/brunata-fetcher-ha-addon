@@ -19,6 +19,8 @@ import re
 import sys
 import time
 
+from history import HistoryCapture, HistoryContextError
+
 
 _LOGGER = logging.getLogger("brunata_fetcher.scraper")
 
@@ -121,37 +123,17 @@ async def scrape(config: dict) -> dict:
         context = await browser.new_context(
             user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
         )
+        history_capture = HistoryCapture(context, login_url) if config.get("fetch_history", True) else None
+        if history_capture:
+            context.on("response", history_capture.on_response)
         page = await context.new_page()
         page.set_default_timeout(pw_timeout)
         try:
             _LOGGER.info("Open login page")
             await page.goto(login_url, wait_until="domcontentloaded")
-            # Dump HTML for debugging
-            try:
-                html = await page.content()
-                with open("/tmp/portal_debug1.html", "w", encoding="utf-8") as f:
-                    f.write(html)
-                _LOGGER.info("Wrote portal_debug1.html for troubleshooting")
-            except Exception as ex:
-                _LOGGER.warning("Failed to write portal_debug1.html: %s", ex)
-
             # Warte auf Email-Feld sichtbar
             await page.wait_for_selector(sel_email, timeout=30000)
             _LOGGER.info("Login page loaded and email selector found")
-
-            # Dump HTML und Screenshot für Debugging
-            try:
-                html = await page.content()
-                with open("/tmp/portal_debug2.html", "w", encoding="utf-8") as f:
-                    f.write(html)
-                await page.screenshot(path="/tmp/portal_debug2.png")
-                _LOGGER.info(
-                    "Wrote portal_debug2.html and portal_debug2.png for troubleshooting"
-                )
-            except Exception as ex:
-                _LOGGER.warning(
-                    "Failed to write portal_debug2.html or screenshot: %s", ex
-                )
 
             # Email-Feld
             await page.wait_for_selector(sel_email, timeout=30000)
@@ -164,8 +146,6 @@ async def scrape(config: dict) -> dict:
             await page.fill(sel_password, password)
 
             _LOGGER.info("Credentials filled")
-            await page.screenshot(path="/tmp/portal_debug3.png")
-            _LOGGER.info("Wrote portal_debug3.png for troubleshooting")
 
             # Login-Button
             await page.wait_for_selector(sel_login, timeout=30000)
@@ -181,8 +161,6 @@ async def scrape(config: dict) -> dict:
             await page.wait_for_timeout(500)
             _LOGGER.info("Post-login wait complete")
 
-            await page.screenshot(path="/tmp/portal_debug4.png")
-            _LOGGER.info("Wrote portal_debug4.png for troubleshooting")
 
             # Detect login failure
             page_text = await page.text_content("body") or ""
@@ -199,8 +177,7 @@ async def scrape(config: dict) -> dict:
             await page.wait_for_timeout(timeout_after)
             _LOGGER.info("After-login settle wait complete")
 
-            await page.screenshot(path="/tmp/portal_debug5.png")
-            _LOGGER.info("Wrote portal_debug5.png for troubleshooting")
+
 
             consumption: dict = {"last_update_date": None}
             await page.wait_for_timeout(timeout_clicks)
@@ -269,9 +246,23 @@ async def scrape(config: dict) -> dict:
                     consumption[energy_type] = None
 
             _LOGGER.info("Energy extraction finished")
+            if history_capture:
+                try:
+                    history, errors = await history_capture.collect(energy_types, consumption.get("last_update_date"))
+                    consumption["monthly_history"] = history
+                    consumption["history_errors"] = errors
+                except Exception as exc:
+                    reason = str(exc) if isinstance(exc, HistoryContextError) else type(exc).__name__
+                    consumption["monthly_history"] = {}
+                    consumption["history_errors"] = [name for name in energy_types if name in ("Heizung", "Warmwasser")]
+                    _LOGGER.warning("Monthly history context unavailable (%s); current readings are preserved", reason)
+
 
         finally:
             _LOGGER.info("Scraper cleanup start")
+            if history_capture:
+                context.remove_listener("response", history_capture.on_response)
+                await history_capture.close()
             await page.close()
             await context.close()
             await browser.close()
