@@ -1,0 +1,30 @@
+name: amd64 build and offline checks
+on:
+  workflow_dispatch:
+  push:
+    paths: ['brunata_fetcher/**', 'custom_components/**', 'tests/**', 'examples/**', '.github/workflows/**']
+  pull_request:
+    paths: ['brunata_fetcher/**', 'custom_components/**', 'tests/**', 'examples/**', '.github/workflows/**']
+permissions:
+  contents: read
+jobs:
+  amd64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image including Chromium launch check
+        run: >-
+          docker build --platform linux/amd64 --progress=plain
+          --build-arg BUILD_FROM=ghcr.io/home-assistant/amd64-base-debian:bookworm
+          --tag brunata-fetcher:test brunata_fetcher
+      - name: Existing parser and MQTT checks without network
+        run: >-
+          docker run --rm --network none --entrypoint python3
+          brunata-fetcher:test /app/smoke_local.py
+      - name: Monthly history tests without network
+        run: >-
+          docker run --rm --network none --entrypoint python3
+          --volume "${{ github.workspace }}:/workspace:ro" --workdir /workspace
+          --env PYTHONDONTWRITEBYTECODE=1
+          brunata-fetcher:test -m unittest discover -s tests -v
