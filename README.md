@@ -1,5 +1,27 @@
 # Brunata Fetcher Home Assistant Add-on
 
+> [!WARNING]
+> ## This add-on is no longer maintained
+>
+> Its successor is the integration
+> **[brunata-fetcher-ha](https://github.com/MtheK/brunata-fetcher-ha)**. It needs no
+> add-on, no browser and no MQTT, works with every type of Home Assistant installation
+> and adds all earlier months to the statistics. Its setup recognizes this add-on and
+> continues the existing entities with their history. See
+> [Coming from an add-on](https://github.com/MtheK/brunata-fetcher-ha#coming-from-an-add-on).
+>
+> Version 0.2.2 is the last one. It only fixes the installation.
+>
+> **Do you want to continue the add-on?** This repository stays public under the
+> [MIT license](LICENSE), so you are welcome to fork it. There is already a maintained
+> version without a browser:
+> [ChristophHornung/brunata-fetcher-ha-addon](https://github.com/ChristophHornung/brunata-fetcher-ha-addon).
+>
+> *Deutsch: Dieses Add-on wird nicht mehr gepflegt. Nachfolger ist die Integration
+> [brunata-fetcher-ha](https://github.com/MtheK/brunata-fetcher-ha), die vorhandene
+> Entitäten samt Verlauf übernimmt. Das Repository bleibt öffentlich, falls jemand daran
+> weiterarbeiten möchte.*
+
 Home Assistant add-on that logs in to the Brunata user portal, fetches
 consumption data, and publishes entities via MQTT Discovery.
 
@@ -87,26 +109,14 @@ If validation fails, the query is treated as failed.
 - If portal fails repeatedly, check credentials and whether Brunata selectors
   still match the current portal UI.
 
-## Related projects and portal compatibility
+## Other portals and projects
 
-These projects are useful references, but they target different portal stacks.
+This add-on only works with the Munich portal (nutzerportal.brunata-muenchen.de,
+BRUdirekt). Cologne, Hamburg, Minol and Brunata Online use other systems, and accounts
+of one do not work with another.
 
-1. `Minol-MQTT-Bridge`:
-  https://github.com/Gr4ph1xZ/Minol-MQTT-Bridge
-  Portal: `https://minolauth.b2clogin.com/` (Brunata Minol)
-2. `hacs-brunata`:
-  https://codeberg.org/YukiElectronics/hacs-brunata
-  Portals: `https://online.brunata.com/`,
-  `https://brunatab2cprod.b2clogin.com/`
-3. `brunata-to-home-assistant`:
-  https://github.com/patricklind/brunata-to-home-assistant
-  Portals: same as #2 (`online.brunata.com`, `brunatab2cprod.b2clogin.com`)
-
-Important compatibility note:
-
-- This add-on targets the Brunata Muenchen Nutzerportal / BRUdirekt login flow.
-- My BRUdirekt credentials for the Brunata Muenchen portal did not work with
-  the other portal stacks listed above.
+An up-to-date list of portals, systems and projects is in the
+[README of the integration](https://github.com/MtheK/brunata-fetcher-ha#other-portals-and-projects).
 
 ## Development notes
 
@@ -118,8 +128,13 @@ Important compatibility note:
   - Edit `brunata_fetcher/.env` and set `BRUNATA_EMAIL` and `BRUNATA_PASSWORD`
   - Run: `cd brunata_fetcher && python3 run_scraper_once.py --env-file .env`
 - Release history: `brunata_fetcher/CHANGELOG.md`
-- Session handover and archived context:
-  - `docs/SESSION_HANDOVER.md`
-  - `docs/MEMORIES_ARCHIVE.md`
-- local one-shot scraper runner for development outside Home Assistant add-on runtime (`python3 run_scraper_once.py --env-file .env`)
-- `.env.example` template for local credential-based scraper testing
+
+If you continue the add-on, keep these three things:
+
+- **The first line of `run.sh`:** `with-contenv` passes `SUPERVISOR_TOKEN` to the script.
+  The MQTT service discovery and the notifications need this token.
+- **The browser is part of the image:** Chromium is installed when the image is built, not
+  when the add-on starts.
+- **Unique IDs and MQTT topics:** Home Assistant identifies the entities by the unique IDs
+  (`brunata_fetcher_*`). If they change, it creates new entities without history. The
+  integration also recognizes this add-on by them.

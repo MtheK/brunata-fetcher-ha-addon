@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.2
+
+- **Last version, this add-on is no longer maintained.** Please change to the integration https://github.com/MtheK/brunata-fetcher-ha. It continues the entities of this add-on with their history
+- Fix installation: add missing `libatomic1`, which Playwright needs (#8, thanks to @Elenjen and @pallago)
+- Add MIT license
+
 ## 0.2.1
 
 - Hardened failure detection and scraping sequence
