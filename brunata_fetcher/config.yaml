@@ -2,6 +2,7 @@ name: "Brunata Fetcher"
 description: "Scrapes the Brunata Nutzerportal and publishes energy sensor data via MQTT Discovery."
 version: "0.2.2"
 slug: "brunata_fetcher"
+stage: "deprecated"
 url: "https://github.com/MtheK/brunata-fetcher-ha-addon"
 init: false
 hassio_api: true
